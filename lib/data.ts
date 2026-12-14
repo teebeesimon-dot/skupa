@@ -91,6 +91,7 @@ export async function getStagePayments(editionId: string): Promise<StagePayment[
     id: d.id,
     ...(d.data() as Omit<StagePayment, 'id'>),
     paidUserIds: (d.data().paidUserIds as string[] | undefined) ?? [],
+    blockedUserIds: (d.data().blockedUserIds as string[] | undefined) ?? [],
   }))
 }
 
@@ -138,6 +139,41 @@ export async function setStagePaymentStatus(
     },
     { merge: true },
   )
+}
+
+// Blocaj manual per etapă, aplicat de admin (de obicei pentru neplată până la
+// începerea etapei). Pronosticurile rămân salvate, dar sunt excluse din
+// clasament și din calculul premiilor cât timp blocajul e activ.
+export async function setStageBlockedStatus(
+  editionId: string,
+  stageId: StageId,
+  userId: string,
+  blocked: boolean,
+): Promise<void> {
+  const id = `${editionId}_${stageId}`
+  await setDoc(
+    doc(db, 'stagePayments', id),
+    {
+      editionId,
+      stageId,
+      blockedUserIds: blocked ? arrayUnion(userId) : arrayRemove(userId),
+      updatedAt: Date.now(),
+    },
+    { merge: true },
+  )
+}
+
+// Harta etapă -> utilizatori blocați, pentru computeStandings.
+export function blockedByStageFromPayments(
+  payments: StagePayment[] | undefined,
+): Map<number, ReadonlySet<string>> {
+  const map = new Map<number, ReadonlySet<string>>()
+  for (const payment of payments ?? []) {
+    if (payment.blockedUserIds?.length) {
+      map.set(payment.stageId, new Set(payment.blockedUserIds))
+    }
+  }
+  return map
 }
 
 // Id-urile edițiilor care au cel puțin un meci încărcat. Edițiile fără meciuri
@@ -684,6 +720,9 @@ export interface StandingsViewer {
   isAdmin?: boolean
   editionId?: string
   allowedUserIds?: ReadonlySet<string>
+  // Utilizatori blocați manual per etapă: pronosticurile lor din etapa
+  // respectivă nu contează la clasament.
+  blockedByStage?: ReadonlyMap<number, ReadonlySet<string>>
 }
 
 // Compute a standings table. If stage is provided, only matches in that stage.
@@ -730,6 +769,7 @@ export function computeStandings(
       let correct = 0
       let predicted = 0
       for (const m of relevant) {
+        if (viewer?.blockedByStage?.get(m.stage)?.has(u.id)) continue
         const pred = predByKey.get(`${u.id}_${m.id}`)
         if (!pred) continue
         predicted += 1

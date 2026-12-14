@@ -84,6 +84,9 @@ export interface StagePayment {
   stagePrizePerPayment?: number
   finalPrizePerPayment?: number
   paidUserIds: string[]
+  // Participanți blocați manual de admin pentru această etapă (ex. neplată).
+  // Pronosticurile lor rămân salvate, dar nu contează la clasament/premii.
+  blockedUserIds?: string[]
   updatedAt?: number
 }
 

@@ -44,7 +44,9 @@ export function calculatePrizeSummary(
     const finalPrizePerPayment = Math.max(0, payment?.finalPrizePerPayment ?? 0)
     const configuredPrize = stagePrizePerPayment * (payment?.paidUserIds.length ?? 0)
     const finalContribution = finalPrizePerPayment * (payment?.paidUserIds.length ?? 0)
-    const rows = computeStandings(users, matches, predictions, stageId)
+    const rows = computeStandings(users, matches, predictions, stageId, {
+      blockedByStage: new Map([[stageId, new Set(payment?.blockedUserIds ?? [])]]),
+    })
       .filter((row) => row.played > 0)
       .sort(compareForPrize)
     const winners = rows.length > 0 && rows[0].points > 0
