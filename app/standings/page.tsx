@@ -5,11 +5,12 @@ import { Button } from '@/components/ui/button'
 import { useSearchParams } from 'next/navigation'
 import { AppShell } from '@/components/app-shell'
 import { useAuth } from '@/components/auth-provider'
-import { useMatches, useUsers, useAllPredictions, useGroups, useLeaderboardSummaries } from '@/lib/hooks'
+import { useMatches, useUsers, useAllPredictions, useGroups, useLeaderboardSummaries, useStagePayments } from '@/lib/hooks'
 import { useEdition } from '@/components/edition-provider'
 import {
   computeStandings,
   computePositionHistory,
+  blockedByStageFromPayments,
   type StandingsViewer,
 } from '@/lib/data'
 import { hasEditionAccess, isViewOnly, isDedicatedAdmin, type AppUser, type Match, type Prediction } from '@/lib/types'
@@ -56,6 +57,7 @@ function StandingsContent() {
   const { data: predictions, isLoading: l3, error: predictionsError, mutate: retryPredictions } = useAllPredictions(undefined, activeTab === 'evolution' || !useAggregates)
   const { data: summaries, isLoading: l4, error: summariesError, mutate: retrySummaries } = useLeaderboardSummaries(useAggregates, 0)
   const { data: groups = [] } = useGroups()
+  const { data: stagePayments } = useStagePayments()
 
   const [selectedGroupIds, setSelectedGroupIds] = useState<string[]>([])
 
@@ -78,7 +80,8 @@ function StandingsContent() {
     id: user?.id,
     isAdmin: user?.isAdmin,
     editionId,
-    allowedUserIds: user?.isAdmin ? undefined : groupMemberIds ?? undefined
+    allowedUserIds: user?.isAdmin ? undefined : groupMemberIds ?? undefined,
+    blockedByStage: blockedByStageFromPayments(stagePayments),
   }
 
   function rowsFor(stage?: StageId) {

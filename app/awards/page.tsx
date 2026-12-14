@@ -5,7 +5,7 @@ import { useAuth } from '@/components/auth-provider'
 import { useMatches, useUsers, useAllPredictions, useStagePayments } from '@/lib/hooks'
 import { calculatePrizeSummary } from '@/lib/prizes'
 import { useEdition } from '@/components/edition-provider'
-import { computeStandings } from '@/lib/data'
+import { blockedByStageFromPayments, computeStandings } from '@/lib/data'
 import { type StageId } from '@/lib/types'
 import { stagesForEdition } from '@/lib/stages'
 import { Card, CardContent } from '@/components/ui/card'
@@ -45,7 +45,7 @@ function AwardsContent() {
   // La premii, jucătorii ascunși din clasamente nu apar deloc — nici măcar
   // pentru admin. Singura excepție e propriul cont (potrivire pe id), deci NU
   // transmitem isAdmin aici.
-  const viewer = { id: user?.id, editionId }
+  const viewer = { id: user?.id, editionId, blockedByStage: blockedByStageFromPayments(payments) }
 
   // Toți câștigătorii dintr-un clasament: rândurile de pe locul 1. La egalitate
   // de puncte mai mulți jucători împart locul 1, deci toți sunt câștigători.

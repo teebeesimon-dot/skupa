@@ -13,6 +13,7 @@ import {
   useCurrentAppUser,
   useUserNotifications,
   useGroups,
+  useStagePayments,
 } from '@/lib/hooks'
 import { DeadlineBanner } from '@/components/deadline-banner'
 import { MatchCard } from '@/components/match/MatchCard'
@@ -33,7 +34,7 @@ import {
   getMatchDisplayStatus,
 } from '@/lib/match-display'
 import { buildScheduler } from '@/lib/schedule'
-import { computeStandings } from '@/lib/data'
+import { blockedByStageFromPayments, computeStandings } from '@/lib/data'
 import { memberIdsForSelectedGroups } from '@/lib/groups'
 import { ListChecks, Trophy, BarChart3, CalendarClock, Flag, ClipboardList, Radio } from 'lucide-react'
 import { AchievementsSummaryCard } from '@/components/achievements-summary-card'
@@ -75,6 +76,8 @@ function DashboardContent() {
   const { data: predictions } = useAllPredictions()
   const { data: users } = useUsers()
   const { data: groups = [] } = useGroups()
+  const { data: stagePayments } = useStagePayments()
+  const blockedByStage = useMemo(() => blockedByStageFromPayments(stagePayments), [stagePayments])
   const groupMemberIds = useMemo(
     () =>
       memberIdsForSelectedGroups(
@@ -108,9 +111,10 @@ function DashboardContent() {
             isAdmin: user?.isAdmin,
             editionId: edition.id,
             allowedUserIds,
+            blockedByStage,
           })
         : [],
-    [users, matches, predictions, user?.id, user?.isAdmin, edition.id, allowedUserIds],
+    [users, matches, predictions, user?.id, user?.isAdmin, edition.id, allowedUserIds, blockedByStage],
   )
   // Etapa care se joacă efectiv acum (poate diferi de etapa „activă" pentru
   // pronosticuri, care sare la următoarea etapă imediat ce termenul expiră).
@@ -129,6 +133,7 @@ function DashboardContent() {
             isAdmin: user?.isAdmin,
             editionId: edition.id,
             allowedUserIds,
+            blockedByStage,
           })
         : [],
     [
@@ -140,6 +145,7 @@ function DashboardContent() {
       user?.isAdmin,
       edition.id,
       allowedUserIds,
+      blockedByStage,
     ],
   )
   const myRow = standings.find((r) => r.userId === user?.id)
