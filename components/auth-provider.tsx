@@ -239,6 +239,27 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               })
           if (cancelled) return
           applyDecision(decision)
+          // Sesiune veche restaurata (user deja logat, fara Firebase Auth):
+          // daca profilul nu e migrat, fortam dialogul de legare Google/email
+          // chiar daca nu a trecut prin ecranul de login.
+          if (!firebaseUser && decision.kind === 'legacy' && !decision.user.isAdmin) {
+            const snap = await getDoc(doc(db, 'users', decision.user.id))
+            if (!cancelled && snap.exists()) {
+              const data = { id: snap.id, ...(snap.data() as Omit<AppUser, 'id'>) }
+              if (!data.authUid && !isUserAdmin(data)) {
+                setMigrationPending({
+                  id: data.id,
+                  username: data.username,
+                  name: data.name || data.username,
+                  password: data.password,
+                  isAdmin: false,
+                  mustChangePassword: needsPasswordChange(data),
+                  viewOnly: data.viewOnly === true,
+                  hideFromStandings: data.hideFromStandings === true,
+                })
+              }
+            }
+          }
         } catch {
           if (cancelled) return
           const stored = readStoredSession()
@@ -518,9 +539,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   )
 
   const cancelMigration = useCallback(() => {
+    // Migrarea e obligatorie: anularea deconecteaza sesiunea veche, ca
+    // utilizatorul sa nu poata continua fara legarea Google/email.
     setMigrationPending(null)
+    persist(null)
     void signOutFromAuth().catch(() => undefined)
-  }, [])
+  }, [persist])
 
   const logout = useCallback(() => {
     setMigrationPending(null)
