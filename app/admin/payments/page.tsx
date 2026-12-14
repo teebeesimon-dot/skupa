@@ -15,6 +15,7 @@ import { stagesForEdition } from '@/lib/stages'
 import {
   setStagePaymentAmount,
   setStagePaymentStatus,
+  setStageBlockedStatus,
   setStagePrizeAllocation,
 } from '@/lib/data'
 import { calculatePrizeSummary } from '@/lib/prizes'
@@ -24,7 +25,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
-import { Check, CircleDollarSign, Loader2, Users } from 'lucide-react'
+import { Ban, Check, CircleDollarSign, Loader2, Users } from 'lucide-react'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 
@@ -160,6 +161,23 @@ function AdminPaymentsContent() {
     }
   }
 
+  async function toggleBlocked(stageId: number, user: AppUser, blocked: boolean) {
+    const key = `blocked:${stageId}:${user.id}`
+    setSavingUser(key)
+    try {
+      await setStageBlockedStatus(editionId, stageId, user.id, blocked)
+      await mutate()
+      toast.success(blocked
+        ? `${user.name || user.username} a fost blocat pentru Etapa ${stageId}. Pronosticurile nu mai contează la clasament.`
+        : `Blocajul pentru ${user.name || user.username} a fost ridicat la Etapa ${stageId}.`)
+    } catch (error) {
+      console.error(error)
+      toast.error('Nu am putut actualiza blocajul.')
+    } finally {
+      setSavingUser(null)
+    }
+  }
+
   const selectedStage = stages.find((stage) => stage.id === selectedStageId) ?? stages[0]
   const loading = usersLoading || groupsLoading || matchesLoading || predictionsLoading || paymentsLoading
 
@@ -216,6 +234,7 @@ function AdminPaymentsContent() {
           stages.filter((stage) => stage.id === selectedStage?.id).map((stage) => {
             const payment = paymentByStage.get(stage.id)
             const paidIds = new Set(payment?.paidUserIds ?? [])
+            const blockedIds = new Set(payment?.blockedUserIds ?? [])
             const paidCount = participants.filter((user) => paidIds.has(user.id)).length
             return (
               <Card key={stage.id}>
@@ -320,30 +339,59 @@ function AdminPaymentsContent() {
                     <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
                       {participants.map((user) => {
                         const paid = paidIds.has(user.id)
+                        const blocked = blockedIds.has(user.id)
                         const key = `${stage.id}:${user.id}`
+                        const blockedKey = `blocked:${stage.id}:${user.id}`
                         return (
-                          <button
+                          <div
                             key={user.id}
-                            type="button"
-                            aria-pressed={paid}
-                            disabled={savingUser === key}
-                            onClick={() => togglePaid(stage.id, user, !paid)}
                             className={cn(
-                              'flex items-center justify-between gap-3 rounded-lg border px-3 py-2 text-left text-sm transition-colors',
-                              paid
-                                ? 'border-primary/50 bg-primary/10'
-                                : 'border-border bg-card hover:bg-secondary',
+                              'flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-sm transition-colors',
+                              blocked
+                                ? 'border-destructive/50 bg-destructive/10'
+                                : paid
+                                  ? 'border-primary/50 bg-primary/10'
+                                  : 'border-border bg-card',
                             )}
                           >
-                            <span className="min-w-0 truncate font-medium">{user.name || user.username}</span>
-                            {savingUser === key ? (
-                              <Loader2 className="size-4 shrink-0 animate-spin text-muted-foreground" />
-                            ) : paid ? (
-                              <Badge variant="default">Plătit</Badge>
-                            ) : (
-                              <Badge variant="outline">Neplătit</Badge>
-                            )}
-                          </button>
+                            <button
+                              type="button"
+                              aria-pressed={paid}
+                              disabled={savingUser === key}
+                              onClick={() => togglePaid(stage.id, user, !paid)}
+                              className="flex min-w-0 flex-1 items-center justify-between gap-2 text-left"
+                              title={paid ? 'Marchează ca neplătit' : 'Marchează ca plătit'}
+                            >
+                              <span className="min-w-0 truncate font-medium">{user.name || user.username}</span>
+                              {savingUser === key ? (
+                                <Loader2 className="size-4 shrink-0 animate-spin text-muted-foreground" />
+                              ) : paid ? (
+                                <Badge variant="default">Plătit</Badge>
+                              ) : (
+                                <Badge variant="outline">Neplătit</Badge>
+                              )}
+                            </button>
+                            <button
+                              type="button"
+                              aria-pressed={blocked}
+                              disabled={savingUser === blockedKey}
+                              onClick={() => toggleBlocked(stage.id, user, !blocked)}
+                              className={cn(
+                                'inline-flex shrink-0 items-center gap-1 rounded-md border px-2 py-1 text-xs font-medium transition-colors',
+                                blocked
+                                  ? 'border-destructive bg-destructive text-destructive-foreground'
+                                  : 'border-border bg-background hover:bg-secondary',
+                              )}
+                              title={blocked ? 'Ridică blocajul: pronosticurile contează din nou la clasament' : 'Blochează etapa pentru acest participant: pronosticurile nu contează la clasament'}
+                            >
+                              {savingUser === blockedKey ? (
+                                <Loader2 className="size-3.5 animate-spin" />
+                              ) : (
+                                <Ban className="size-3.5" />
+                              )}
+                              {blocked ? 'Blocat' : 'Blochează'}
+                            </button>
+                          </div>
                         )
                       })}
                     </div>
